@@ -13,8 +13,7 @@ test-results/
 *.zip.manifest.json
 /Trip.com_*.jpg
 /experiments/
-/maintenance/
+/maintenance/*
+!/maintenance/requirements-refresh.json
 /archive/
 /submission/
-!/submission/
-/submission/*

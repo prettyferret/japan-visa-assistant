@@ -10,7 +10,6 @@ export interface LocalClient {
   dispose(): void;
 }
 import { LocalModelError } from "./errors";
-import { debugInference } from "./inference-debug";
 export function createLocalClient(
   modelId: ModelId = DEFAULT_MODEL,
   cacheOnly = false,
@@ -47,7 +46,6 @@ export function createLocalClient(
       }
       pipeline = createAssistantPipeline(async (messages, stage) => {
         historyMessages = Math.max(historyMessages, Math.max(0, messages.length - 2));
-        debugInference("request", { stage, model: modelId, messages });
         const current = engine;
         if (!current || closed)
           throw new LocalModelError("Модель не загружена.");
@@ -57,13 +55,6 @@ export function createLocalClient(
           temperature: 0,
           max_tokens: stage === "intent" ? 100 : 500,
           response_format: { type: "json_object" },
-        });
-        debugInference("raw response", {
-          stage,
-          model: modelId,
-          response: result.choices[0].message.content,
-          finishReason: result.choices[0].finish_reason,
-          usage: result.usage,
         });
         if (result.usage)
           usage.push({
@@ -130,14 +121,7 @@ export function createLocalClient(
             historyMessages,
             calls: usage.length,
           };
-        debugInference("validated result", output);
         return output;
-      } catch (error) {
-        debugInference("error", {
-          name: error instanceof Error ? error.name : "Unknown",
-          message: error instanceof Error ? error.message : "Ошибка pipeline",
-        });
-        throw error;
       } finally {
         inFlight = false;
         clearTimeout(timeout);

@@ -75,6 +75,23 @@ const themeSchema = z.object({
   schemaVersion: z.literal(1),
   theme: z.enum(["system", "light", "dark"]),
 });
+function checklistOnly(trip: Trip): Trip {
+  const {schemaVersion, country, submissionCity, checked} = trip;
+  return {schemaVersion, country, checked,
+    submissionCity: submissionCity === "Москва" || submissionCity === "Санкт-Петербург" ? submissionCity : null,
+    startDate: null, endDate: null, appointmentDate: null};
+}
+
+export function discardLegacyApplication(): boolean {
+  try {
+    localStorage.removeItem("visa-helper.application.demo");
+    sessionStorage.removeItem("visa-helper.demo-session");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function load(key: typeof TRIP_KEY): StorageState<Trip>;
 export function load(key: typeof THEME_KEY): StorageState<ThemeSettings>;
 export function load(
@@ -112,14 +129,18 @@ export function load(
         submissionCity: null,
       });
       if (!migrated.success) return { kind: "corrupt", data: null };
-      if (!save(TRIP_KEY, migrated.data))
-        return { kind: "unavailable", data: migrated.data, migrated: true };
-      return { kind: "ready", data: migrated.data, migrated: true };
+      const progress = checklistOnly(migrated.data);
+      if (!save(TRIP_KEY, progress))
+        return { kind: "unavailable", data: progress, migrated: true };
+      return { kind: "ready", data: progress, migrated: true };
     }
     const parsed = tripSchema.safeParse(data);
-    return parsed.success
-      ? { kind: "ready", data: parsed.data }
-      : { kind: "corrupt", data: null };
+    if (!parsed.success) return { kind: "corrupt", data: null };
+    const progress = checklistOnly(parsed.data);
+    if (JSON.stringify(progress) !== raw && !save(TRIP_KEY, progress)) {
+      return { kind: "unavailable", data: progress };
+    }
+    return { kind: "ready", data: progress };
   } catch {
     return { kind: "unavailable", data: null };
   }
@@ -131,7 +152,7 @@ export function save(key: string, data: Trip | ThemeSettings): boolean {
     const parsed = key === TRIP_KEY ? tripSchema.safeParse(data)
       : key === THEME_KEY ? themeSchema.safeParse(data) : null;
     if (!parsed?.success) return false;
-    localStorage.setItem(key, JSON.stringify(parsed.data));
+    localStorage.setItem(key, JSON.stringify("country" in parsed.data ? checklistOnly(parsed.data) : parsed.data));
     return true;
   } catch {
     return false;

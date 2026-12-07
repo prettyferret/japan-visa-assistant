@@ -1,7 +1,6 @@
 import React from "react";
 import { Button, Loader, Select, Disclosure } from "./ui";
 import { InfoHelp } from "./InfoHelp";
-import { inferenceDebugEnabled } from "./inference-debug";
 import { isModelId, modelInfo, modelOptions } from "./models";
 import type { ModelId } from "./models";
 import type { AIStatus } from "./types";
@@ -33,7 +32,6 @@ export function ModelPanel({ status, selected, origin, cacheState, percent, prog
     : cacheState === "manual" ? "Запуск по нажатию кнопки." : "";
   return (
     <div className="model-status" aria-label="Состояние локальной модели">
-      {inferenceDebugEnabled() && <p className="field-error" role="note">Включён debug: консоль может содержать введённые данные. Только синтетика.</p>}
       <div className="model-status-line" role="status" aria-busy={loading || checking}>
         {(loading || checking) && <div aria-hidden="true"><Loader size="s" /></div>}
         <strong>{ready ? "Модель готова" : loading ? origin === "cache" ? "Запускаем модель…" : "Загружаем модель…"

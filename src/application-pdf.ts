@@ -4,7 +4,7 @@ import { validateField } from "./draft";
 import { applicationFields, applicationErrors, applicationMissing } from "./application-schema";
 import type { ApplicationValues } from "./application-schema";
 
-export const templateURL = "/forms/japan-visa-application.pdf";
+export const templateURL = `${import.meta.env.BASE_URL}forms/japan-visa-application.pdf`;
 export const templateSHA256 = "0217f06c20d597a3602673f0c85fbf01fcf27f38e7acdf3ffc43ad4c1eb8591e";
 // PDF coordinates in points from bottom-left, on the unmodified official A4 template.
 // page, x, baseline y, width. This map is also the field-to-PDF review matrix.

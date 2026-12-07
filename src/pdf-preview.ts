@@ -17,7 +17,7 @@ export async function renderApplicationPreview(bytes: Uint8Array, signal: AbortS
   try {
     worker=PDFWorker.create({port,verbosity:0});
     loading=getDocument({data:bytes.slice(),worker,verbosity:0,enableXfa:false,useSystemFonts:true,
-      standardFontDataUrl:"/pdfjs/standard_fonts/",cMapUrl:"/pdfjs/cmaps/",cMapPacked:true,wasmUrl:"/pdfjs/wasm/"});
+      standardFontDataUrl:`${import.meta.env.BASE_URL}pdfjs/standard_fonts/`,cMapUrl:`${import.meta.env.BASE_URL}pdfjs/cmaps/`,cMapPacked:true,wasmUrl:`${import.meta.env.BASE_URL}pdfjs/wasm/`});
     const doc=await Promise.race([loading.promise,failure]);
     if(doc.numPages!==2) throw new Error("Ожидались две страницы анкеты.");
     const blobs:Blob[]=[];

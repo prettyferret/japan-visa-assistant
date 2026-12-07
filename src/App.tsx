@@ -17,12 +17,10 @@ import { Button, Select, Checkbox, Provider, TextArea, Modal, TabProvider, TabLi
 import { DateInput } from "./date-input";
 import { InfoHelp } from "./InfoHelp";
 import { PassportImport } from "./PassportImport";
-import { DemoLogin } from "./DemoLogin";
-import { readDemoSession, startDemoSession, endDemoSession } from "./mock-auth";
-import { loadApplication, restoreApplication, snapshotApplication, saveApplication, deleteApplication } from "./application-storage";
 import { ProposalReview } from "./ProposalReview";
-import { stagePaths, stageForPath, writeStage, visibleStages } from "./stage-routing";
+import { stagePaths, currentStage, writeStage, visibleStages } from "./stage-routing";
 import { occupations, applicationErrors } from "./application-schema";
+import type { ApplicationValues } from "./application-schema";
 import { ApplicationFields } from "./ApplicationFields";
 import { ApplicationResult } from "./ApplicationResult";
 import {
@@ -65,7 +63,7 @@ import { ProcessingDetails } from "./ProcessingDetails";
 import { ModelPanel } from "./ModelPanel";
 import type { ModelCacheUIState } from "./ModelPanel";
 import { fieldIssues, issueHint, processingSummary } from "./processing-feedback";
-import { TRIP_KEY, THEME_KEY, load, save, clear, validDate } from "./storage";
+import { TRIP_KEY, THEME_KEY, load, save, clear, validDate, discardLegacyApplication } from "./storage";
 import {
   fieldMap,
   validateField,
@@ -77,6 +75,7 @@ import {
   passportKeys,
   fieldStep,
   flowReducer,
+  initialFlow,
   question,
   help,
   activeField,
@@ -176,54 +175,23 @@ function HelperContainer({ mobile, ...props }: React.ComponentProps<typeof Modal
   return mobile ? <Modal {...props} /> : <>{props.children}</>;
 }
 function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () => void; autoLoad?: boolean; cleared?: boolean }) {
-  const [clearNotice, setClearNotice] = useState("");
-  useEffect(() => {
-    if (cleared) setClearNotice("Временный сеанс очищен. Сохранённая анкета не удалена и может восстановиться после перезагрузки.");
-  }, [cleared]);
+
   const [stored, setStored] = useState(() => load(TRIP_KEY)),
     [trip, setTrip] = useState(stored.data);
   const [replaceLegacy, setReplaceLegacy] = useState(false);
   const legacyBlocked = Boolean(stored.data && stored.data.country !== "jp" && !replaceLegacy);
-  const [applicationStore,setApplicationStore]=useState(loadApplication);
-  const [restored]=useState(()=>restoreApplication(stored.data,cleared?null:applicationStore.data));
-  const [rememberApplication,setRememberApplication]=useState(!cleared&&!!applicationStore.data);
-  const [saveNotice,setSaveNotice]=useState("");
-  const [application, setApplication] = useState(restored.application);
-  const [applicationConfirmed, setApplicationConfirmed] = useState(restored.confirmed);
+  const [application, setApplication] = useState<ApplicationValues>({});
+  const [applicationConfirmed, setApplicationConfirmed] = useState(false);
   const [extraErrors, setExtraErrors] = useState<Record<string,string>>({});
-  const [studentEligible, setStudentEligible] = useState(restored.studentEligible);
+  const [studentEligible, setStudentEligible] = useState(false);
   const [revealPassport,setRevealPassport] = useState(0);
   const [lastOcrText,setLastOcrText] = useState("");
   const ocrEpoch = useRef(0);
-  const [flow, rawDispatch] = useReducer(flowReducer, restored.flow, (initial) => ({
-    ...initial, step: stageForPath(location.pathname) ?? 0,
+  const [flow, rawDispatch] = useReducer(flowReducer, stored.data, (trip) => ({
+    ...initialFlow(trip), step: currentStage(),
   }));
   const flowRef = useRef(flow);
   flowRef.current = flow;
-  const applicationSnapshot=snapshotApplication(flow,application,applicationConfirmed,studentEligible);
-  const applicationSaveRef=useRef({remember:rememberApplication,snapshot:applicationSnapshot});
-  applicationSaveRef.current={remember:rememberApplication,snapshot:applicationSnapshot};
-  useEffect(()=>{
-    if(!rememberApplication||["corrupt","future"].includes(applicationStore.kind))return;
-    const existing=loadApplication();
-    if(existing.kind==="future"||existing.kind==="corrupt") {setApplicationStore(existing);return;}
-    const ok=saveApplication(applicationSaveRef.current.snapshot);
-    setApplicationStore(previous=>previous.kind===(ok?"ready":"unavailable")?previous:{...previous,kind:ok?"ready":"unavailable"});
-  },[flow.draft,application,applicationConfirmed,studentEligible,rememberApplication,applicationStore.kind]);
-  useEffect(()=>{
-    const flush=()=>{
-      const value=applicationSaveRef.current;
-      if(value.remember&&loadApplication().kind==="ready")saveApplication(value.snapshot);
-    };
-    window.addEventListener("pagehide",flush);
-    return ()=>window.removeEventListener("pagehide",flush);
-  },[]);
-  function removeSavedApplication() {
-    if(!window.confirm("Удалить сохранённую анкету из этого браузера? Поля текущего сеанса, поездка и отметки останутся."))return;
-    if(!deleteApplication()){setSaveNotice("Не удалось удалить сохранённую анкету: хранилище недоступно.");return;}
-    applicationSaveRef.current.remember=false;
-    setRememberApplication(false);setApplicationStore({kind:"ready",data:null});setSaveNotice("Сохранённая анкета удалена. Текущие поля остаются только в памяти вкладки.");
-  }
   function dispatch(action: FlowAction) {
     const before = flowRef.current;
     const nextState = flowReducer(before, action);
@@ -235,7 +203,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
   useEffect(() => {
     writeStage(flowRef.current.step, true);
     const onPop = () => {
-      const step = stageForPath(location.pathname) ?? 0;
+      const step = currentStage();
       writeStage(step, true);
       if(flowRef.current.step === 2 && step !== 2) { ocrEpoch.current++; setPendingOcr(null); }
       flowRef.current = flowReducer(flowRef.current, {type:"GO", step});
@@ -806,21 +774,9 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
         </Button>
       </div>
       <div className="privacy-note label-with-help"><span>Документ обрабатывается в браузере</span>
-        <InfoHelp label="Хранение и безопасность" qa="help-privacy"><p>OCR и извлечение сведений выполняются на устройстве, без отправки документа в облачную модель. Ресурсы распознавания и модели могут загружаться из сети. Полный аудит безопасности ещё не выполнен. Результат — бланк PDF для сверки, не поданное заявление.</p><p>Поездка и отметки сохраняются в браузере. Анкета сохраняется только по отдельному согласию ниже: без шифрования, в одном demo-профиле этого браузера. Учебный вход не защищает данные. Файл, OCR-текст, чат и PDF не сохраняются; скачанный PDF остаётся на устройстве.</p></InfoHelp>
+        <InfoHelp label="Хранение и безопасность" qa="help-privacy"><p>Документ и сведения не отправляются в облачную модель. Ресурсы распознавания и модели могут загружаться из сети. Анкета, даты, чат и PDF исчезают после перезагрузки. Скачанный PDF остаётся на устройстве.</p><p>В этом браузере остаются город подачи, отметки чек-листа и тема. Это учебная версия: для публичного показа используйте вымышленные данные.</p></InfoHelp>
       </div>
-      <section className="application-saving" aria-label="Сохранение анкеты">
-        <Checkbox qa="remember-application" checked={rememberApplication} disabled={["corrupt","future"].includes(applicationStore.kind)} onUpdate={checked=>{
-          if(!checked){removeSavedApplication();return;}
-          if(cleared&&applicationStore.data&&!window.confirm("Заменить сохранённую анкету полями текущего сеанса?"))return;
-          setSaveNotice("");setRememberApplication(true);
-        }}>Сохранять анкету на этом устройстве</Checkbox>
-        <p className="caption">{rememberApplication?"Введённые поля сохраняются автоматически. ":"Без согласия поля анкеты исчезнут после перезагрузки. "}Без шифрования. Доступно любому, кто использует этот браузер; учебный вход не защищает данные. Файл паспорта, OCR, чат и PDF не сохраняются.</p>
-        {applicationStore.data&&!cleared&&<p className="caption">Сохранённые поля восстановлены. PDF подготовьте заново; неподтверждённые сведения по-прежнему требуют сверки.</p>}
-        {applicationStore.kind!=="ready"&&<p role="alert" className="field-error">{applicationStore.kind==="future"?"Сохранённая анкета более новой версии: она не открывается и не перезаписывается.":applicationStore.kind==="corrupt"?"Сохранённая анкета повреждена: она не открывается и не перезаписывается.":"Хранилище анкеты недоступно: изменения могут остаться только в этой вкладке."}</p>}
-        {(rememberApplication||applicationStore.data||["corrupt","future"].includes(applicationStore.kind))&&<Button view="flat" qa="delete-saved-application" onClick={removeSavedApplication}>Удалить сохранённую анкету</Button>}
-        {saveNotice&&<p role="status">{saveNotice}</p>}
-      </section>
-      <p className="sr-only" role="status">{clearNotice}</p>
+      {cleared&&<p className="sr-only" role="status">Временный сеанс очищен. Город и отметки сохранены.</p>}
       {legacyBlocked && <div className="storage-notice" role="status">
         <p>В браузере сохранена поездка в другую страну. Она не перенесена в Японию. Новая поездка заменит её сохранение; пока замена не разрешена, сохранение и переход дальше заблокированы.</p>
         <Button view="outlined" onClick={() => { if (window.confirm("Начать поездку в Японию и заменить старое сохранение? Прежние отметки не перенесутся.")) { setReplaceLegacy(true); setTrip(null); setAppointment(""); } }}>Начать поездку в Японию</Button>
@@ -951,7 +907,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
                   <span className="sr-only"> — новая вкладка</span>
                 </a>
                 <form onSubmit={saveAppointment} noValidate>
-                  <div className="label-with-help"><label htmlFor="appointment">Дата приёма</label><InfoHelp label="Дата назначенного приёма"><p>Необязательно. Укажите только уже назначенный приём. Сохраняется в браузере, прошлые даты допустимы. Это не бронирование.</p></InfoHelp></div>
+                  <div className="label-with-help"><label htmlFor="appointment">Дата приёма</label><InfoHelp label="Дата назначенного приёма"><p>Необязательно. Укажите только уже назначенный приём. Дата остаётся в этой вкладке до перезагрузки, прошлые даты допустимы. Это не бронирование.</p></InfoHelp></div>
                   <DateInput id="appointment" label="Дата назначенного приёма" value={appointment}
                     hasClear={false} invalid={Boolean(appointmentError)}
                     describedBy={appointmentError ? "appointment-error" : undefined}
@@ -1129,13 +1085,13 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
       </div>
       </TabProvider>
       <div className="session-footer">
-        <div className="label-with-help"><span>Личный сеанс</span><InfoHelp label="Личный сеанс"><p>Очистка удаляет текущие поля, файл, PDF и диалог из памяти. Сохранённая анкета, поездка, отметки и приём остаются. Чтобы удалить анкету из браузера, используйте «Удалить сохранённую анкету». Текущий маршрут не сбрасывается.</p></InfoHelp></div>
+        <div className="label-with-help"><span>Личный сеанс</span><InfoHelp label="Личный сеанс"><p>Очистка удаляет текущие поля, файл, PDF и диалог из памяти. Даты также очищаются; город подачи и отметки чек-листа остаются. Текущий маршрут не сбрасывается.</p></InfoHelp></div>
         <Button
           view="flat"
           onClick={() => {
             if (
               window.confirm(
-                "Очистить временный сеанс: поля, файлы, PDF и чат? Сохранённая анкета, поездка, отметки и приём останутся. После перезагрузки сохранённая анкета может восстановиться.",
+                "Очистить временный сеанс: поля, файлы, PDF и чат? Даты также очистятся; город и отметки останутся.",
               )
             )
               onClear();
@@ -1154,18 +1110,8 @@ export default function App({ dateLocale = "ru" }: { dateLocale?: "ru" | "en" } 
       () => matchMedia("(prefers-color-scheme: dark)").matches,
     ),
     [session, setSession] = useState(0);
-  const [auth,setAuth]=useState(readDemoSession);
-  const [authNotice,setAuthNotice]=useState("");
-  function login() {
-    const durable=startDemoSession();
-    setAuth({signedIn:true,unavailable:!durable});
-    setAuthNotice(durable?"":"Отметка входа не сохранилась: после перезагрузки потребуется войти снова.");
-  }
-  function logout() {
-    const removed=endDemoSession();
-    setAuth({signedIn:false,unavailable:!removed});setSession(0);
-    setAuthNotice(removed?"Вы вышли. Сохранённая анкета не удалена.":"Сеанс закрыт в этой вкладке. Браузер не подтвердил удаление отметки входа; после reload она может восстановиться.");
-  }
+  const [legacyCleanupFailed, setLegacyCleanupFailed] = useState(false);
+  useEffect(() => { setLegacyCleanupFailed(!discardLegacyApplication()); }, []);
   useEffect(() => {
     const media = matchMedia("(prefers-color-scheme: dark)"),
       handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
@@ -1196,7 +1142,6 @@ export default function App({ dateLocale = "ru" }: { dateLocale?: "ru" | "en" } 
             <span>Визовый помощник</span>
           </div>
           <div className="header-actions">
-          {auth.signedIn&&<><span className="caption">admin</span><Button view="flat" qa="demo-logout" onClick={logout}>Выйти</Button></>}
           <Button
             view="flat"
             aria-label={
@@ -1228,9 +1173,8 @@ export default function App({ dateLocale = "ru" }: { dateLocale?: "ru" | "en" } 
                 : "Настройки темы повреждены или имеют более новую версию и не перезаписываются."}
             </p>
           )}
-          {authNotice&&<p className="auth-notice" role="status">{authNotice}</p>}
-          {auth.unavailable&&!authNotice&&<p role="status">Хранилище сеанса недоступно. Учебный вход будет работать только в памяти.</p>}
-          {auth.signedIn?<Workspace key={session} autoLoad={session === 0} cleared={session > 0} onClear={() => setSession((v) => v + 1)} />:<DemoLogin onLogin={login}/>}
+          {legacyCleanupFailed&&<p role="status">Не удалось проверить и очистить старое хранилище анкеты. Если вы сохраняли анкету в ИДЗ1, очистите данные сайта в браузере.</p>}
+          <Workspace key={session} autoLoad={session === 0} cleared={session > 0} onClear={() => setSession((v) => v + 1)} />
         </main>
       </div>
     </Provider>

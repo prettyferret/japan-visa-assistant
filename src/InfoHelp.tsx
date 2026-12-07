@@ -5,7 +5,7 @@ export { compactLabel } from "./label-presentation";
 
 /** Informational content only; never wrap a checkbox label or an action. */
 export function InfoHelp({label, children, qa}: {label:string;children:React.ReactNode;qa?:string}) {
-  const path = location.pathname;
+  const path = location.pathname + location.hash;
   const [state, setState] = useState({path, open:false});
   const content = useRef<HTMLDivElement>(null);
   const open = state.path === path && state.open;

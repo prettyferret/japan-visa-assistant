@@ -216,9 +216,9 @@ export default function OcrPanel({
         mode === "mrz" ? "eng" : ["eng", "rus"],
         1,
         {
-          workerPath: "/ocr/worker.min.js",
-          corePath: "/ocr/core",
-          langPath: "/ocr/lang",
+          workerPath: `${import.meta.env.BASE_URL}ocr/worker.min.js`,
+          corePath: `${import.meta.env.BASE_URL}ocr/core`,
+          langPath: `${import.meta.env.BASE_URL}ocr/lang`,
           cacheMethod: "none",
           logger: (message) => {
             if (alive.current) {

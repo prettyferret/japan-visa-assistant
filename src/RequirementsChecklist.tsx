@@ -1,6 +1,7 @@
 import React from "react";
 import { Button, Checkbox } from "./ui";
 import { InfoHelp } from "./InfoHelp";
+import { stagePaths } from "./stage-routing";
 import { getRequirements, requirementsCatalogue } from "./requirements";
 import type { ChecklistItem } from "./requirements";
 
@@ -36,7 +37,7 @@ export function RequirementsContext({pack,city,onEditCity,disabled=false}: {
     </div>
     {pack.stale && <p role="status" className="field-error">Источники требуют обновления.</p>}
     {pack.route?.coverage === "partial" && <p role="status">Перечень неполный.</p>}
-    {onEditCity && <Button view="flat" href="/trip" disabled={disabled} onClick={(event:React.MouseEvent<HTMLAnchorElement|HTMLButtonElement>)=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();onEditCity();}}>{city?"Изменить город подачи":"Выбрать город подачи"}</Button>}
+    {onEditCity && <Button view="flat" href={stagePaths[0]} disabled={disabled} onClick={(event:React.MouseEvent<HTMLAnchorElement|HTMLButtonElement>)=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();onEditCity();}}>{city?"Изменить город подачи":"Выбрать город подачи"}</Button>}
   </div>;
 }
 export function RequirementsChecklist({items,checked,disabled,onUpdate,prefix="document"}: {

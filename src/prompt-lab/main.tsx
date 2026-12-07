@@ -1,0 +1,10 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import PromptLab from "./App";
+import "@gravity-ui/uikit/styles/styles.css";
+import "../styles.css";
+import "./styles.css";
+const root = document.getElementById("root");
+if (!root) throw new Error("Root element is missing");
+export const labRoot = createRoot(root);
+labRoot.render(<PromptLab />);

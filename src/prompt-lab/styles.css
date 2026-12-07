@@ -1,0 +1,97 @@
+.prompt-lab main > p {
+  margin-top: 12px;
+}
+.prompt-lab .lab-surface {
+  margin-top: 24px;
+}
+.lab-surface > section + form,
+.lab-surface > form + section {
+  margin-top: 36px;
+}
+.lab-surface h2 {
+  margin-bottom: 12px;
+}
+.lab-surface h3 {
+  margin-bottom: 8px;
+}
+.lab-surface p + p {
+  margin-top: 8px;
+}
+.lab-surface label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.lab-editor {
+  margin-top: 24px;
+}
+.lab-editor > p {
+  margin-top: 8px;
+}
+.prompt-lab textarea {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.lab-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.lab-status > span {
+  min-width: 0;
+}
+.prompt-lab code,
+.lab-json {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.lab-json {
+  white-space: pre-wrap;
+  background: var(--muted-surface);
+  color: var(--text);
+  padding: 16px;
+  font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  max-height: 440px;
+  overflow: auto;
+  margin: 12px 0 20px;
+}
+.lab-result-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  margin: 24px 0;
+}
+.lab-result-columns > section {
+  min-width: 0;
+}
+.lab-proposals dt {
+  margin-top: 12px;
+}
+.lab-proposals dd {
+  margin: 4px 0 16px;
+  overflow-wrap: anywhere;
+}
+.lab-issues {
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.lab-issues li + li {
+  margin-top: 12px;
+}
+@media (max-width: 899px) {
+  .lab-result-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@media (max-width: 599px) {
+  .prompt-lab h1 {
+    font-size: 26px;
+  }
+  .lab-json {
+    padding: 12px;
+  }
+}

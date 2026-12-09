@@ -8,10 +8,10 @@ values (:'admin_uid'::uuid) on conflict (user_id) do nothing;`;
 export async function createStagingAdmin(env, {fetch, run = spawnSync} = {}) {
   const {STAGING_PROJECT_REF:ref, STAGING_DB_URL:dsn, STAGING_AUTH_SECRET:key,
     STAGING_ADMIN_EMAIL:email, STAGING_ADMIN_PASSWORD:password} = env;
-  if (!/^[a-z]{20}$/.test(ref ?? '') || !key?.startsWith('sb_secret_') ||
-      !email?.trim() || !password || password.length < 16) {
-    throw new Error('Set the staging project ref, server secret key, admin email, and a password of at least 16 characters.');
-  }
+  if (!/^[a-z]{20}$/.test(ref ?? '')) throw new Error('Set the staging SUPABASE_PROJECT_REF.');
+  if (!key?.startsWith('sb_secret_')) throw new Error('SUPABASE_AUTH_SECRET must be a staging sb_secret_ key.');
+  if (!email?.trim()) throw new Error('Set the staging SUPABASE_ADMIN_EMAIL.');
+  if (!password || password.length < 16) throw new Error('SUPABASE_ADMIN_PASSWORD must be at least 16 characters.');
   let db;
   try { db = new URL(dsn); } catch { throw new Error('Set the staging Session pooler URI.'); }
   if (db.protocol !== 'postgresql:' || !db.hostname.endsWith('.pooler.supabase.com') ||

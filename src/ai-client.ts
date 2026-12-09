@@ -2,7 +2,8 @@ import type { WebWorkerMLCEngine } from "@mlc-ai/web-llm";
 import type { Runnable } from "@langchain/core/runnables";
 import type { AssistantInput, AssistantAnalysis, ProgressInfo } from "./types";
 import { DEFAULT_MODEL, modelInfo } from "./models";
-import type { ModelId } from "./models";
+import { addSystemInstructions } from "./ai-config";
+import type { AiConfig } from "./ai-config";
 export const MODEL = DEFAULT_MODEL;
 export interface LocalClient {
   load(progress: (report: ProgressInfo) => void): Promise<void>;
@@ -11,8 +12,9 @@ export interface LocalClient {
 }
 import { LocalModelError } from "./errors";
 export function createLocalClient(
-  modelId: ModelId = DEFAULT_MODEL,
+  modelId = DEFAULT_MODEL as string,
   cacheOnly = false,
+  config: AiConfig | null = null,
 ): LocalClient {
   let worker: Worker | null = null,
     engine: WebWorkerMLCEngine | null = null,
@@ -50,8 +52,10 @@ export function createLocalClient(
         if (!current || closed)
           throw new LocalModelError("Модель не загружена.");
         await current.resetChat();
+        const instructions = stage === "intent" ? config?.intent_prompt : config?.extraction_prompt;
         const result = await current.chat.completions.create({
-          messages,
+          messages: instructions ? messages.map(message => message.role === "system"
+            ? {...message, content: addSystemInstructions(message.content, instructions)} : message) : messages,
           temperature: 0,
           max_tokens: stage === "intent" ? 100 : 500,
           response_format: { type: "json_object" },

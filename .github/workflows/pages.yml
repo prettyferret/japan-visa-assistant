@@ -27,6 +27,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
+        env:
+          VITE_SUPABASE_URL: ${{ github.event_name != 'pull_request' && vars.VITE_SUPABASE_URL || '' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ github.event_name != 'pull_request' && vars.VITE_SUPABASE_PUBLISHABLE_KEY || '' }}
+      - run: pnpm exec playwright test tests/ai-config.spec.ts
+        env:
+          AI_CONFIG_FIXTURE: '1'
       - name: Record checked commit
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: printf '{"sha":"%s"}\n' "$GITHUB_SHA" > dist/release.json

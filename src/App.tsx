@@ -51,7 +51,7 @@ import type {
 import type { LocalClient } from "./ai-client";
 import { LocalModelError } from "./errors";
 import { DEFAULT_MODEL, modelInfo } from "./models";
-import type { ModelId } from "./models";
+import type { AiConfig } from "./ai-config";
 import {
   detectIntent,
   buildContext,
@@ -174,7 +174,7 @@ function Field({ field, state, error, issues = [], onEdit, onFormatError, onFocu
 function HelperContainer({ mobile, ...props }: React.ComponentProps<typeof Modal> & { mobile: boolean }) {
   return mobile ? <Modal {...props} /> : <>{props.children}</>;
 }
-function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () => void; autoLoad?: boolean; cleared?: boolean }) {
+function Workspace({ onClear, autoLoad = true, cleared = false, config }: { onClear: () => void; autoLoad?: boolean; cleared?: boolean; config: AiConfig | null }) {
 
   const [stored, setStored] = useState(() => load(TRIP_KEY)),
     [trip, setTrip] = useState(stored.data);
@@ -220,7 +220,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
   ]);
   const [input, setInput] = useState(""),
     [aiState, setAiState] = useState<AIStatus>("off"),
-    [selectedModel, setSelectedModel] = useState<ModelId>(DEFAULT_MODEL),
+    [selectedModel, setSelectedModel] = useState(config?.model_id ?? DEFAULT_MODEL),
     [aiProgress, setAiProgress] = useState(""),
     [aiPercent, setAiPercent] = useState<number | null>(null),
     [aiError, setAiError] = useState(""),
@@ -252,7 +252,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
     firstStepRender = useRef(true),
     modelLoading = useRef(false),
     cacheProbe = useRef<AbortController | null>(null),
-    autoAttempted = useRef(new Set<ModelId>());
+    autoAttempted = useRef(new Set<string>());
   const mobile = useMobile(),
     aiReady = aiState === "ready",
     busy = messageBusy || ocrBusy;
@@ -426,7 +426,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
       const { createLocalClient } = await import("./ai-client");
       if (!alive.current) return false;
       ai.current?.dispose();
-      const client = createLocalClient(selectedModel, cacheOnly);
+      const client = createLocalClient(selectedModel, cacheOnly, config);
       ai.current = client;
       const loading = client.load((report) => {
         if (alive.current) {
@@ -1001,7 +1001,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
               <Xmark width={20} height={20} />
             </Button>
           </div>
-          <ModelPanel status={aiState} selected={selectedModel} origin={loadOrigin} cacheState={cacheState}
+          <ModelPanel status={aiState} locked={config !== null} selected={selectedModel} origin={loadOrigin} cacheState={cacheState}
             percent={aiPercent} progress={aiProgress} error={aiState === "error" ? aiError : ""} busy={busy}
             onStart={startModel} onSelect={(id) => {
               cacheProbe.current?.abort();
@@ -1103,7 +1103,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false }: { onClear: () 
     </>
   );
 }
-export default function App({ dateLocale = "ru" }: { dateLocale?: "ru" | "en" } = {}) {
+export default function App({ dateLocale = "ru", config = null }: { dateLocale?: "ru" | "en"; config?: AiConfig | null } = {}) {
   const [settings, setSettings] = useState(() => load(THEME_KEY)),
     [theme, setTheme] = useState(settings.data?.theme || "system"),
     [systemDark, setSystemDark] = useState(
@@ -1174,7 +1174,7 @@ export default function App({ dateLocale = "ru" }: { dateLocale?: "ru" | "en" } 
             </p>
           )}
           {legacyCleanupFailed&&<p role="status">Не удалось проверить и очистить старое хранилище анкеты. Если вы сохраняли анкету в ИДЗ1, очистите данные сайта в браузере.</p>}
-          <Workspace key={session} autoLoad={session === 0} cleared={session > 0} onClear={() => setSession((v) => v + 1)} />
+          <Workspace key={session} config={config} autoLoad={session === 0} cleared={session > 0} onClear={() => setSession((v) => v + 1)} />
         </main>
       </div>
     </Provider>

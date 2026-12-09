@@ -17,6 +17,8 @@ export const DEFAULT_MODEL: ModelId = modelOptions[0].id;
 export function isModelId(value: string): value is ModelId {
   return modelOptions.some((option) => option.id === value);
 }
-export function modelInfo(id: ModelId) {
-  return modelOptions.find((option) => option.id === id) ?? modelOptions[0];
+export function modelInfo(id: string) {
+  return modelOptions.find((option) => option.id === id) ?? {
+    id, label: id, download: "размер не указан", note: "Модель выбрана администратором из каталога WebLLM.",
+  };
 }

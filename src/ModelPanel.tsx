@@ -8,7 +8,8 @@ import type { AIStatus } from "./types";
 export type ModelCacheUIState = "checking" | "missing" | "unavailable" | "loading" | "ready" | "failed" | "paused" | "manual";
 interface Props {
   status: AIStatus;
-  selected: ModelId;
+  selected: string;
+  locked: boolean;
   origin: "manual" | "cache" | null;
   cacheState: ModelCacheUIState;
   percent: number | null;
@@ -18,7 +19,7 @@ interface Props {
   onSelect: (id: ModelId) => void;
   onStart: () => void;
 }
-export function ModelPanel({ status, selected, origin, cacheState, percent, progress, error, busy, onSelect, onStart }: Props) {
+export function ModelPanel({ status, selected, locked, origin, cacheState, percent, progress, error, busy, onSelect, onStart }: Props) {
   const ready = status === "ready", loading = status === "loading";
   const checking = !ready && !loading && cacheState === "checking";
   const info = modelInfo(selected);
@@ -45,9 +46,9 @@ export function ModelPanel({ status, selected, origin, cacheState, percent, prog
       <Disclosure className="model-settings app-disclosure" size="l" keepMounted summary="Настройки модели">
         <div className="disclosure-body model-settings-content">
         <div className="label-with-help"><label id="model-choice-label">Модель на устройстве</label><InfoHelp label="Модель на устройстве" qa="help-model"><p>{info.note}</p><p>{cacheText}</p><p>Ресурсы ({info.download}) — с Hugging Face/GitHub только по согласию; обработка данных на устройстве, облачного fallback нет.</p>{progress && <p>{progress}</p>}{error && <p>{error}</p>}</InfoHelp></div>
-        <Select aria-labelledby="model-choice-label" value={[selected]} disabled={busy || loading}
+        {locked ? <p>{info.label}</p> : <Select aria-labelledby="model-choice-label" value={[selected]} disabled={busy || loading}
           options={modelOptions.map((option) => ({ value: option.id, content: `${option.label} · ${option.download}` }))}
-          onUpdate={(values) => { const id = values[0]; if (isModelId(id) && id !== selected) onSelect(id); }} />
+          onUpdate={(values) => { const id = values[0]; if (isModelId(id) && id !== selected) onSelect(id); }} />}
         {!ready && <Button view="outlined" onClick={onStart} disabled={loading || busy}>
           {loading ? "Загрузка…" : status === "error" ? "Повторить загрузку модели" : `Загрузить ${info.label} (${info.download})`}
         </Button>}

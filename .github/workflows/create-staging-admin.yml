@@ -1,0 +1,36 @@
+name: Create staging admin
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-staging-migrations
+  cancel-in-progress: false
+
+jobs:
+  create-admin:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node --test scripts/create-staging-admin.test.mjs
+      - name: Create the Auth user and grant access
+        env:
+          STAGING_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          STAGING_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          STAGING_AUTH_SECRET: ${{ secrets.SUPABASE_AUTH_SECRET }}
+          STAGING_ADMIN_EMAIL: ${{ secrets.SUPABASE_ADMIN_EMAIL }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.SUPABASE_ADMIN_PASSWORD }}
+        run: node scripts/create-staging-admin.mjs

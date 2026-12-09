@@ -1,8 +1,12 @@
 # Статус проекта
 
+## План 049 — назначение администратора staging через CI
+
+После миграций шаг **Grant staging admin access** добавляет существующий Auth UID из переменной `SUPABASE_ADMIN_USER_ID`. Без переменной он пропускается. Назначение конкретному hosted-пользователю ещё не выполнено. [План](plans/049-staging-admin-bootstrap.md) · [настройка](README.md#редактор-admin-необязательно).
+
 ## План 048 — миграции staging через GitHub Actions
 
-Workflow для push в `staging` подготовлен локально. Проверены YAML и shell, защита от неправильной цели и настоящий Supabase CLI на временном PostgreSQL: dry-run не создал таблицу приложения, apply записал версию, повторный запуск не переиграл миграцию. Не опубликовано; подключение к хостингу и GitHub runner не проверены. Production не менялся. [План](plans/048-supabase-staging-migrations.md) · [настройка](README.md#миграции-staging).
+В [запуске 48318479796, попытка 3](https://github.com/prettyferret/japan-visa-assistant/actions/runs/48318479796/attempts/3) Supabase CLI применил миграцию `20261207000000` к hosted staging. До этого на временном PostgreSQL проверены dry-run, применение и повтор без переигрывания. Production не менялся. [План](plans/048-supabase-staging-migrations.md) · [настройка](README.md#миграции-staging).
 
 ## План 047 — редактор модели и промптов
 

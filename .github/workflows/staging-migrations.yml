@@ -50,3 +50,19 @@ jobs:
           cli="$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase"
           "$cli" db push --remote="$STAGING_DB_URL" --skip-vault --dry-run
           "$cli" db push --remote="$STAGING_DB_URL" --skip-vault --yes
+      - name: Grant staging admin access
+        if: ${{ vars.SUPABASE_ADMIN_USER_ID != '' }}
+        shell: bash
+        env:
+          STAGING_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ADMIN_UID: ${{ vars.SUPABASE_ADMIN_USER_ID }}
+        run: |
+          if [[ ! "$ADMIN_UID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+            echo 'SUPABASE_ADMIN_USER_ID must be the UID of an existing staging Auth user.' >&2
+            exit 1
+          fi
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 --set=admin_uid="$ADMIN_UID" "$STAGING_DB_URL" <<'SQL'
+          insert into public.visa_ai_config_admins (user_id)
+          values (:'admin_uid'::uuid)
+          on conflict (user_id) do nothing;
+          SQL

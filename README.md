@@ -27,7 +27,7 @@ SMOKE_URL=https://prettyferret.github.io/japan-visa-assistant/ pnpm test:smoke
 ### Редактор `#/admin` (необязательно)
 
 1. Дождитесь применения схемы. Для staging используйте [CI ниже](#миграции-staging); не запускайте тот же SQL вручную. Миграция production пока не автоматизирована. В Auth отключите публичную регистрацию и вручную создайте подтверждённый аккаунт администратора.
-2. Скопируйте UID из Auth → Users и выполните в SQL Editor: `insert into public.visa_ai_config_admins(user_id) values ('<UUID администратора>');`. Остальным учётным записям право на запись не предоставляется. Для отзыва доступа удалите эту строку.
+2. Для staging скопируйте UID из Auth → Users в **variable** `SUPABASE_ADMIN_USER_ID` окружения GitHub `staging`, затем перезапустите актуальный запуск **Migrate staging database**. Шаг **Grant staging admin access** назначит роль после миграций, без ручного SQL. Удаление переменной не отзывает уже выданное право; удаление тестового Auth-пользователя удаляет и его запись доступа. Для production такой шаг пока не настроен.
 3. Из `.env.example` создайте `.env.local` с URL проекта `https://<ref>.supabase.co` и **publishable key** (`sb_publishable_…`); для Pages добавьте эти же имена как repository Actions variables и пересоберите `main`. Не используйте `service_role`, secret key или пароль в `VITE_*`.
 4. Откройте `/#/admin` локально или `…/japan-visa-assistant/#/admin` на Pages. Войдите, выберите модель из каталога WebLLM и отредактируйте дополнительные инструкции. Предпросмотр показывает системный текст на вымышленном примере, не запускает GPU. «Опубликовать» меняет модель и промпты одним обновлением. Откройте пользовательскую страницу заново, чтобы увидеть новую модель; нового деплоя для изменения настроек не нужно.
 
@@ -38,7 +38,7 @@ SMOKE_URL=https://prettyferret.github.io/japan-visa-assistant/ pnpm test:smoke
 1. В GitHub откройте [Settings → Environments](https://github.com/prettyferret/japan-visa-assistant/settings/environments), создайте окружение `staging` и ограничьте его веткой `staging` (Deployment branches and tags → Selected branches and tags).
 2. В этом окружении добавьте **variable** `SUPABASE_PROJECT_REF` (ref staging-проекта из URL Dashboard) и **secret** `SUPABASE_DB_URL`. Для секрета скопируйте Supabase → Connect → **Session pooler**, порт 5432, подставьте пароль БД (зарезервированные символы закодируйте для URL) и добавьте `?sslmode=require`. Не используйте URL Data API, Transaction pooler, `service_role` или значения production.
 3. После push подготовленных изменений в `staging` откройте **Actions → Migrate staging database**. Задача покажет список ожидаемых миграций, затем применит новые файлы. Повторный запуск пропустит уже применённые по истории Supabase. Секрет нужен только миграции: в `.env.local` для браузера используются только `VITE_SUPABASE_*` из шага 3 выше.
-4. После зелёного запуска добавьте staging-администратора, затем проверьте `/#/admin` локально. Этот workflow не запускает Pages, не подключается к prod и не создаёт пользователей. Если схема уже была применена вручную, сначала сверяйте историю, не запускайте повторно наугад.
+4. Если задан `SUPABASE_ADMIN_USER_ID`, CI после миграций добавит существующего staging-пользователя в список администраторов. После зелёного шага **Grant staging admin access** проверьте `/#/admin` локально. Этот workflow не запускает Pages, не подключается к prod и не создаёт пользователей. Если схема уже была применена вручную, сначала сверяйте историю, не запускайте повторно наугад.
 
 ## Проверка для сдачи
 

@@ -33,6 +33,12 @@ SMOKE_URL=https://prettyferret.github.io/japan-visa-assistant/ pnpm test:smoke
 
 Совместимость и размер скачивания не проверяются. Доступная оценка видеопамяти берётся из каталога WebLLM. Посетитель сам запускает скачивание; без Supabase работают встроенные настройки. Публикуемый текст могут читать все — не включайте секреты и личные данные. Рабочие поля и файлы не отправляются в Supabase, только настройки читаются с сервера. Проверка с подставным Supabase: `AI_CONFIG_FIXTURE=1 pnpm exec playwright test tests/ai-config.spec.ts`. Локальный стенд `http://127.0.0.1:5173/prompt-lab.html` не включён в Pages.
 
+### Создание нового staging-администратора через CI
+
+Для запуска **Create staging admin** файл `.github/workflows/create-staging-admin.yml` должен быть в default branch GitHub. Само задание выполняется только при выборе `staging`, после применения схемы, и использует `staging` environment. В нём нужны существующие `SUPABASE_PROJECT_REF` и `SUPABASE_DB_URL`, а также секреты `SUPABASE_AUTH_SECRET` (серверный `sb_secret_…` от этого же staging-проекта), `SUPABASE_ADMIN_EMAIL` и `SUPABASE_ADMIN_PASSWORD` (минимум 16 символов). Не используйте `VITE_*` и не сохраняйте пароль в рабочую папку. После успешного создания удалите временные секреты из GitHub.
+
+Существующий email не изменяется. Если Auth-пользователь появился, но выдача права не подтвердилась, проверьте его UID в Supabase и используйте `SUPABASE_ADMIN_USER_ID` с обычным staging workflow. Не запускайте создание повторно для существующего аккаунта.
+
 ### Миграции staging
 
 1. В GitHub откройте [Settings → Environments](https://github.com/prettyferret/japan-visa-assistant/settings/environments), создайте окружение `staging` и ограничьте его веткой `staging` (Deployment branches and tags → Selected branches and tags).

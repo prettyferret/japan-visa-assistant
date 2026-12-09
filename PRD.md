@@ -4,7 +4,7 @@
 
 **Дополнение ИДЗ2:** [план 047](plans/047-supabase-ai-config.md) — Supabase только для публикации модели и инструкций администратором. Посетители по-прежнему анонимны, обработка локальная. Реализовано локально; подключение к реальному проекту и выпуск ещё не выполнены.
 
-**Дополнение CI:** [план 048](plans/048-supabase-staging-migrations.md) — миграция staging прошла на GitHub. [План 049](plans/049-staging-admin-bootstrap.md) добавляет назначение администратора staging по UID после миграций. Production не изменён.
+**Дополнение CI:** [план 048](plans/048-supabase-staging-migrations.md) — миграция staging прошла на GitHub. [План 049](plans/049-staging-admin-bootstrap.md) добавляет назначение администратора staging по UID после миграций. [План 050](plans/050-staging-auth-bootstrap.md) добавляет локально подготовленный ручной workflow создания нового staging-администратора. Production не изменён.
 
 Редакция 14 (ИДЗ1).
 

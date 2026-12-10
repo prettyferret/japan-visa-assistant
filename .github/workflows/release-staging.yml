@@ -1,0 +1,113 @@
+name: Release staging to Pages
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-staging-pages
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: staging
+          fetch-depth: 0
+      - name: Merge main into staging
+        id: merge
+        shell: bash
+        run: |
+          git fetch origin refs/heads/main
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' merge --no-edit FETCH_HEAD
+          git push origin HEAD:refs/heads/staging
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: merge
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.merge.outputs.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Test build with staging settings
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          STAGING_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          node --input-type=module <<'JS'
+          const {STAGING_PROJECT_REF: ref, VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key} = process.env;
+          if (!/^[a-z]{20}$/.test(ref ?? '') || url?.replace(/\/$/, '') !== `https://${ref}.supabase.co` || !key?.startsWith('sb_publishable_')) {
+            console.error('Configure the staging Supabase URL and publishable key in the staging environment.');
+            process.exit(1);
+          }
+          JS
+          pnpm test
+      - run: pnpm exec playwright test tests/ai-config.spec.ts
+        env:
+          AI_CONFIG_FIXTURE: '1'
+      - name: Record checked staging commit
+        env:
+          RELEASE_SHA: ${{ needs.merge.outputs.sha }}
+        run: printf '{"sha":"%s"}\n' "$RELEASE_SHA" > dist/release.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  migrate:
+    needs: [merge, check]
+    uses: ./.github/workflows/staging-migrations.yml
+    with:
+      sha: ${{ needs.merge.outputs.sha }}
+
+  deploy:
+    needs: migrate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    outputs:
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publish
+
+  smoke:
+    needs: [merge, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.merge.outputs.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:smoke
+        env:
+          SMOKE_URL: ${{ needs.deploy.outputs.url }}
+          EXPECTED_RELEASE_SHA: ${{ needs.merge.outputs.sha }}

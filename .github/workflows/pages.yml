@@ -1,16 +1,11 @@
-name: Test and publish
+name: Test app
 on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   check:
@@ -27,45 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
-      - name: Record checked commit
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: printf '{"sha":"%s"}\n' "$GITHUB_SHA" > dist/release.json
-      - uses: actions/upload-pages-artifact@v5
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        with:
-          path: dist
-
-  deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: check
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    outputs:
-      url: ${{ steps.publish.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v5
-        id: publish
-
-  smoke:
-    needs: deploy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:smoke
+      - run: pnpm exec playwright test tests/ai-config.spec.ts
+        if: hashFiles('tests/ai-config.spec.ts') != ''
         env:
-          SMOKE_URL: ${{ needs.deploy.outputs.url }}
-          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+          AI_CONFIG_FIXTURE: '1'

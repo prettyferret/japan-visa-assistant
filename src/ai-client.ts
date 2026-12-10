@@ -2,7 +2,7 @@ import type { WebWorkerMLCEngine } from "@mlc-ai/web-llm";
 import type { Runnable } from "@langchain/core/runnables";
 import type { AssistantInput, AssistantAnalysis, ProgressInfo } from "./types";
 import { DEFAULT_MODEL, modelInfo } from "./models";
-import { addSystemInstructions } from "./ai-config";
+import { addSystemInstructions, stageInstruction } from "./ai-config";
 import type { AiConfig } from "./ai-config";
 export const MODEL = DEFAULT_MODEL;
 export interface LocalClient {
@@ -52,7 +52,7 @@ export function createLocalClient(
         if (!current || closed)
           throw new LocalModelError("Модель не загружена.");
         await current.resetChat();
-        const instructions = stage === "intent" ? config?.intent_prompt : config?.extraction_prompt;
+        const instructions = stageInstruction(config, stage);
         const result = await current.chat.completions.create({
           messages: instructions ? messages.map(message => message.role === "system"
             ? {...message, content: addSystemInstructions(message.content, instructions)} : message) : messages,

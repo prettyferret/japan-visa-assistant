@@ -1103,7 +1103,7 @@ function Workspace({ onClear, autoLoad = true, cleared = false, config }: { onCl
     </>
   );
 }
-export default function App({ dateLocale = "ru", config = null }: { dateLocale?: "ru" | "en"; config?: AiConfig | null } = {}) {
+export default function App({ dateLocale = "ru", config = null, admin }: { dateLocale?: "ru" | "en"; config?: AiConfig | null; admin?: React.ReactNode } = {}) {
   const [settings, setSettings] = useState(() => load(THEME_KEY)),
     [theme, setTheme] = useState(settings.data?.theme || "system"),
     [systemDark, setSystemDark] = useState(
@@ -1173,8 +1173,10 @@ export default function App({ dateLocale = "ru", config = null }: { dateLocale?:
                 : "Настройки темы повреждены или имеют более новую версию и не перезаписываются."}
             </p>
           )}
+          {admin ? admin : <>
           {legacyCleanupFailed&&<p role="status">Не удалось проверить и очистить старое хранилище анкеты. Если вы сохраняли анкету в ИДЗ1, очистите данные сайта в браузере.</p>}
           <Workspace key={session} config={config} autoLoad={session === 0} cleared={session > 0} onClear={() => setSession((v) => v + 1)} />
+          </>}
         </main>
       </div>
     </Provider>

@@ -17,7 +17,7 @@ async function renderRoute() {
   showingAdmin = admin;
   const version = ++routeVersion;
   if (admin) {
-    appRoot.render(<Suspense fallback={<p role="status">Открываем настройки…</p>}><Admin /></Suspense>);
+    appRoot.render(<App admin={<Suspense fallback={<p role="status">Открываем настройки…</p>}><Admin /></Suspense>} />);
     return;
   }
   const [dateLocale, config] = await Promise.all([loadLocale(), readPublishedAiConfig()]);

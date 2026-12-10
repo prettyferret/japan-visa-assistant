@@ -991,11 +991,23 @@ footer {
 .passport-import { margin: 12px 0 16px; min-width: 0; }
 .passport-import .ocr-panel { margin: 0; }
 .passport-action, .passport-picker-button { max-width: 100%; height: auto; min-height: 44px; white-space: normal; }
-.ai-admin { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
-.ai-admin-form { display: grid; gap: 16px; }
-.ai-admin-form label { display: block; margin-bottom: 6px; }
+.ai-admin { display: grid; gap: 24px; min-width: 0; }
+.ai-admin-header { display: grid; justify-items: start; gap: 16px; }
+.ai-admin-header h1, .ai-admin > p { margin: 0; }
+.ai-admin-back-label { display: inline-flex; align-items: center; gap: 8px; }
+.ai-admin-form, .ai-admin-section { display: grid; gap: 16px; min-width: 0; }
+.ai-admin-login { width: min(100%, 400px); gap: 20px; }
+.ai-admin-editor { gap: 24px; }
+.ai-admin-form > :is(p, h2), .ai-admin-section > :is(p, h2) { margin: 0; }
+.ai-admin-form label { display: block; }
 .ai-admin-form pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-admin-form > button { justify-self: start; }
+.ai-admin-table-scroll { overflow: auto; max-height: 36rem; }
+.ai-admin-table { border-collapse: collapse; width: 100%; }
+.ai-admin-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--g-color-line-generic); text-align: left; }
+.ai-admin-table :is(td, th) { min-width: 80px; }
+.ai-admin-table th[scope='row'] { min-width: 240px; overflow-wrap: anywhere; }
+.ai-admin-selected { background: var(--g-color-base-selection); }
 .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 599px) {
   .header { align-items: flex-start; flex-wrap: wrap; }

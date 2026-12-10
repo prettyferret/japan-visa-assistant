@@ -7,6 +7,7 @@ import {
 import { JsonOutputParser } from "@langchain/core/output_parsers";
 import { aliases } from "./draft";
 import { OCR_NAME_SYSTEM_PROMPT } from "./ocr-name-prompt";
+import type { PromptStage } from "./prompt-stages";
 import { calendarDayValues } from "./calendar-numbers";
 import { decideResponse, questionAnalysis, fillingAnalysis } from "./assistant";
 import type { DecisionPacket } from "./assistant";
@@ -17,7 +18,7 @@ export type ModelMessages = Array<{
 }>;
 export type ModelInvoker = (
   messages: ModelMessages,
-  stage: "intent" | "extract",
+  stage: PromptStage,
 ) => Promise<string>;
 function recentMessages(input: AssistantInput): ModelMessages {
   return input.source === "chat"
@@ -61,16 +62,23 @@ export function intentMessages(input: AssistantInput): ModelMessages {
     { role: "user", content: input.text },
   ];
 }
+function extractionStage(input: AssistantInput): PromptStage {
+  const fields = input.context.allowedFields;
+  if (input.source === "OCR" && fields.length === 2 && fields.includes("surname") && fields.includes("givenNames")) return "passportNames";
+  if (input.source === "chat" && input.context.step === 0 && fields.some(key => key === "startDate" || key === "endDate")) return "tripDates";
+  if (input.source === "chat" && fields.length === 1 && fields[0] === "submissionCity") return "cityExtraction";
+  return "extract";
+}
+
 export function extractionMessages(input: AssistantInput): ModelMessages {
-  if (input.source === "OCR" && input.context.allowedFields.length === 2 &&
-    input.context.allowedFields.includes("surname") && input.context.allowedFields.includes("givenNames")) {
+  const stage = extractionStage(input);
+  if (stage === "passportNames") {
     return [
       { role: "system", content: OCR_NAME_SYSTEM_PROMPT },
       { role: "user", content: input.text },
     ];
   }
-  if (input.source === "chat" && input.context.step === 0 &&
-    input.context.allowedFields.some((key) => key === "startDate" || key === "endDate")) {
+  if (stage === "tripDates") {
     return [
       { role: "system", content: [
         "Извлеки даты поездки. Ответ только JSON: startDay, startMonth, startYear, endDay, endMonth, endYear, quote. Дни/месяцы/годы — числа. Год не указан — null. Нет явно названной даты — day/month null. quote — точная цитата дат из входа. Не вычисляй окончание из длительности — это делает код, оставь endDay=null если дата окончания не названа.",
@@ -84,8 +92,7 @@ export function extractionMessages(input: AssistantInput): ModelMessages {
       { role: "user", content: input.text },
     ];
   }
-  if (input.source === "chat" && input.context.allowedFields.length === 1 &&
-    input.context.allowedFields[0] === "submissionCity") {
+  if (stage === "cityExtraction") {
     return [
       { role: "system", content: [
         "Какой город подачи указан в сообщении? Раскрой общеупотребительное сокращение в полное название города в именительном падеже. Используй языковые знания, не копируй всю фразу и слова 'подаюсь в'. Буквы сокращения должны соответствовать названию. Не выбирай город по умолчанию.",
@@ -129,6 +136,25 @@ export function extractionMessages(input: AssistantInput): ModelMessages {
     { role: "user", content: input.text },
   ];
 }
+export function cityValidationMessages(candidate: string): ModelMessages {
+  return [
+    {role: "system", content: 'Проверь название города. Это должно быть полное общеупотребительное название реального города, не сокращение и не выдуманная расшифровка. Для сомнительного/неизвестного названия отвечай false. Ответ только JSON: {"valid":true} или {"valid":false}. Не предлагай другое название.'},
+    {role: "user", content: JSON.stringify({candidate})},
+  ];
+}
+
+export function tripDurationMessages(text: string): ModelMessages {
+  return [
+    {role: "system", content: [
+      "Извлеки только длительность поездки, не даты. Ответ только JSON: count (число), unit (days или weeks), quote (точная короткая цитата ТОЛЬКО длительности). Если длительность не сообщена: count=null, unit=null, quote=null.",
+      '«поеду на неделю начинаю с 8 апреля» → {"count":1,"unit":"weeks","quote":"на неделю"}',
+      '«на 12 дней с 5 мая» → {"count":12,"unit":"days","quote":"на 12 дней"}',
+      "Не вычисляй длительность из диапазона дат. Не копируй числа из даты. Неделя — count=1 unit=weeks. Только явно сообщённая длительность.",
+    ].join("\n")},
+    {role: "user", content: text},
+  ];
+}
+
 /** LCEL routes intent first, then invokes the local model only on the extraction branch. */
 export function createAssistantPipeline(invokeModel: ModelInvoker) {
   type Wrapped = { input: AssistantInput };
@@ -166,15 +192,9 @@ export function createAssistantPipeline(invokeModel: ModelInvoker) {
   const decide = RunnableLambda.from<Packet, DecisionPacket>((packet) =>
     decideResponse(packet.parsed, packet.input),
   );
-  const extract = RunnableLambda.from<AssistantInput, ModelMessages>(
-    extractionMessages,
-  )
-    .pipe(
-      RunnableLambda.from<ModelMessages, string>((messages) =>
-        invokeModel(messages, "extract"),
-      ),
-    )
-    .pipe(parser());
+  const extract = RunnableLambda.from<AssistantInput, string>(input =>
+    invokeModel(extractionMessages(input), extractionStage(input)),
+  ).pipe(parser());
   const fill = RunnableLambda.from<DecisionPacket, DecisionPacket>(
     async (packet) => {
       // On the trip step, each small extractor examines the whole new message.
@@ -258,10 +278,7 @@ export function createAssistantPipeline(invokeModel: ModelInvoker) {
             const nameShape = /^\p{Lu}[\p{L}'’\-]*(?: \p{Lu}[\p{L}'’\-]*)*$/u.test(cityName);
             let recognized = false;
             if (matchesAbbreviation && nameShape && parsed.ambiguous === false) {
-              const check = await parser().invoke(await invokeModel([
-                { role: "system", content: 'Проверь название города. Это должно быть полное общеупотребительное название реального города, не сокращение и не выдуманная расшифровка. Для сомнительного/неизвестного названия отвечай false. Ответ только JSON: {"valid":true} или {"valid":false}. Не предлагай другое название.' },
-                { role: "user", content: JSON.stringify({ candidate: cityName }) },
-              ], "extract"));
+              const check = await parser().invoke(await invokeModel(cityValidationMessages(cityName), "cityValidation"));
               recognized = check.valid === true;
             }
             if (!recognized || !matchesAbbreviation || !nameShape || parsed.ambiguous !== false || typeof parsed.city !== "string" ||
@@ -296,15 +313,7 @@ export function createAssistantPipeline(invokeModel: ModelInvoker) {
           issues.push(...normalized.issues);
           if (packet.input.source === "chat" && packet.input.context.step === 0 && group.includes("startDate")) {
             try {
-              const duration = await parser().invoke(await invokeModel([
-                { role: "system", content: [
-                  "Извлеки только длительность поездки, не даты. Ответ только JSON: count (число), unit (days или weeks), quote (точная короткая цитата ТОЛЬКО длительности). Если длительность не сообщена: count=null, unit=null, quote=null.",
-                  '«поеду на неделю начинаю с 8 апреля» → {"count":1,"unit":"weeks","quote":"на неделю"}',
-                  '«на 12 дней с 5 мая» → {"count":12,"unit":"days","quote":"на 12 дней"}',
-                  "Не вычисляй длительность из диапазона дат. Не копируй числа из даты. Неделя — count=1 unit=weeks. Только явно сообщённая длительность.",
-                ].join("\n") },
-                { role: "user", content: packet.input.text },
-              ], "extract"));
+              const duration = await parser().invoke(await invokeModel(tripDurationMessages(packet.input.text), "tripDuration"));
               if (duration.count !== null && duration.count !== undefined) merged.tripDuration = duration;
             } catch {
               issues.push({ field: "endDate", message: "Не удалось разобрать длительность. Дата начала обработана отдельно; уточните окончание поездки.", severity: "error" });

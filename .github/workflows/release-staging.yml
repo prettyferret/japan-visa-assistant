@@ -73,9 +73,27 @@ jobs:
 
   migrate:
     needs: [merge, check]
-    uses: ./.github/workflows/staging-migrations.yml
-    with:
-      sha: ${{ needs.merge.outputs.sha }}
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: supabase-staging-migrations
+      cancel-in-progress: false
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.merge.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned Supabase CLI
+        run: npm install --prefix "$RUNNER_TEMP/supabase-cli" --no-audit --no-fund supabase@3.5.0
+      - name: Preview and apply pending staging migrations
+        env:
+          STAGING_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          STAGING_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: bash scripts/migrate-staging-db.sh
 
   deploy:
     needs: migrate

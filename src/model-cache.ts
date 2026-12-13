@@ -1,11 +1,10 @@
 import { isRecord } from "./types";
-import type { ModelId } from "./models";
 
 export type ModelCacheStatus = "complete" | "missing" | "unavailable";
 export const MODEL_CACHES = ["webllm/config", "webllm/model", "webllm/wasm"] as const;
 
 /** No fetch/add. Read only small JSON metadata; enumerate keys, not weight bodies. */
-export async function inspectModelCache(modelId: ModelId, signal?: AbortSignal): Promise<ModelCacheStatus> {
+export async function inspectModelCache(modelId: string, signal?: AbortSignal): Promise<ModelCacheStatus> {
   try {
     signal?.throwIfAborted();
     if (typeof caches === "undefined") return "unavailable";
